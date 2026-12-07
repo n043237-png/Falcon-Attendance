@@ -955,60 +955,75 @@ export default function AdminAttendance() {
 
                     {timelineData?.timeline && timelineData.timeline.length > 0 ? (
                       <div className="position-relative ps-4" style={{ borderLeft: '2px solid #E2E8F0', marginLeft: '12px' }}>
-                        {timelineData.timeline.map((ev: any, idx: number) => {
-                          const isCheckIn = ev.type === 'CHECK_IN';
-                          const isAccidentalOut = ev.type === 'ACCIDENTAL_CHECK_OUT';
-                          const isResume = ev.type === 'ATTENDANCE_RESUMED';
-                          const isFinalOut = ev.type === 'FINAL_CHECK_OUT' || ev.type === 'CHECK_OUT';
+                        {(() => {
+                          const isResumed = !!timelineData.record?.attendanceResumed;
+                          let displayTimeline = timelineData.timeline;
+                          if (!isResumed) {
+                            const checkOutEvents = displayTimeline.filter((ev: any) => ev.type === 'FINAL_CHECK_OUT' || ev.type === 'CHECK_OUT');
+                            if (checkOutEvents.length > 1) {
+                              const latestCheckout = [...checkOutEvents].sort((a: any, b: any) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())[0];
+                              displayTimeline = displayTimeline.filter((ev: any) =>
+                                (ev.type !== 'FINAL_CHECK_OUT' && ev.type !== 'CHECK_OUT') || ev === latestCheckout
+                              );
+                            }
+                          }
+                          return displayTimeline.map((ev: any, idx: number) => {
+                            const isCheckIn = ev.type === 'CHECK_IN';
+                            const isAccidentalOut = ev.type === 'ACCIDENTAL_CHECK_OUT';
+                            const isResume = ev.type === 'ATTENDANCE_RESUMED';
+                            const isFinalOut = ev.type === 'FINAL_CHECK_OUT' || ev.type === 'CHECK_OUT';
 
-                          const dotColor = isCheckIn ? '#16A34A' : isAccidentalOut ? '#DC2626' : isResume ? '#2563EB' : '#7C3AED';
-                          const badgeBg = isCheckIn ? '#DCFCE7' : isAccidentalOut ? '#FEE2E2' : isResume ? '#DBEAFE' : '#F3E8FF';
-                          const badgeText = isCheckIn ? '#15803D' : isAccidentalOut ? '#B91C1C' : isResume ? '#1D4ED8' : '#6B21A8';
+                            const dotColor = isCheckIn ? '#16A34A' : isAccidentalOut ? '#DC2626' : isResume ? '#2563EB' : '#7C3AED';
+                            const badgeBg = isCheckIn ? '#DCFCE7' : isAccidentalOut ? '#FEE2E2' : isResume ? '#DBEAFE' : '#F3E8FF';
+                            const badgeText = isCheckIn ? '#15803D' : isAccidentalOut ? '#B91C1C' : isResume ? '#1D4ED8' : '#6B21A8';
 
-                          const formattedTime = new Date(ev.timestamp).toLocaleTimeString('en-US', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            hour12: true,
-                            timeZone: 'Asia/Kolkata'
-                          });
+                            const formattedTime = new Date(ev.timestamp).toLocaleTimeString('en-US', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              hour12: true,
+                              timeZone: 'Asia/Kolkata'
+                            });
 
-                          return (
-                            <div key={idx} className="mb-4 position-relative">
-                              <span
-                                style={{
-                                  position: 'absolute',
-                                  left: '-25px',
-                                  top: '2px',
-                                  width: '14px',
-                                  height: '14px',
-                                  borderRadius: '50%',
-                                  backgroundColor: dotColor,
-                                  border: '3px solid #FFFFFF',
-                                  boxShadow: '0 0 0 1px #CBD5E1'
-                                }}
-                              />
-                              <div className="d-flex align-items-center gap-2 mb-1">
-                                <span className="fw-bold font-monospace text-dark" style={{ fontSize: '15px' }}>
-                                  {formattedTime}
-                                </span>
+                            const displayLabel = (!isResumed && (ev.type === 'FINAL_CHECK_OUT' || ev.type === 'CHECK_OUT')) ? 'Check Out' : ev.label;
+
+                            return (
+                              <div key={idx} className="mb-4 position-relative">
                                 <span
-                                  className="badge fw-semibold"
-                                  style={{ backgroundColor: badgeBg, color: badgeText, fontSize: '12px', padding: '3px 8px' }}
-                                >
-                                  {ev.label}
-                                </span>
-                                {ev.isLate && (
-                                  <span className="badge bg-warning text-dark" style={{ fontSize: '11px' }}>
-                                    Late ({ev.lateMinutes ? Math.round(parseFloat(ev.lateMinutes)) : 0}m)
+                                  style={{
+                                    position: 'absolute',
+                                    left: '-25px',
+                                    top: '2px',
+                                    width: '14px',
+                                    height: '14px',
+                                    borderRadius: '50%',
+                                    backgroundColor: dotColor,
+                                    border: '3px solid #FFFFFF',
+                                    boxShadow: '0 0 0 1px #CBD5E1'
+                                  }}
+                                />
+                                <div className="d-flex align-items-center gap-2 mb-1">
+                                  <span className="fw-bold font-monospace text-dark" style={{ fontSize: '15px' }}>
+                                    {formattedTime}
                                   </span>
-                                )}
+                                  <span
+                                    className="badge fw-semibold"
+                                    style={{ backgroundColor: badgeBg, color: badgeText, fontSize: '12px', padding: '3px 8px' }}
+                                  >
+                                    {displayLabel}
+                                  </span>
+                                  {ev.isLate && (
+                                    <span className="badge bg-warning text-dark" style={{ fontSize: '11px' }}>
+                                      Late ({ev.lateMinutes ? Math.round(parseFloat(ev.lateMinutes)) : 0}m)
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-muted" style={{ fontSize: '13px' }}>
+                                  {ev.details} {ev.source ? `• ${ev.source}` : ''}
+                                </div>
                               </div>
-                              <div className="text-muted" style={{ fontSize: '13px' }}>
-                                {ev.details} {ev.source ? `• ${ev.source}` : ''}
-                              </div>
-                            </div>
-                          );
-                        })}
+                            );
+                          });
+                        })()}
                       </div>
                     ) : (
                       <div className="text-center py-4 text-muted" style={{ fontSize: '13px' }}>

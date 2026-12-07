@@ -503,12 +503,12 @@ export class ShiftService {
     let isLate = false;
     let lateMinutes = 0;
 
-    if (isNightShift) {
-      const [inH, inM] = checkInTimeStr.split(':').map(Number);
-      const inTotalMins = inH * 60 + inM;
-      const [lateH, lateM] = lateAfter.split(':').map(Number);
-      const lateCutoffMins = lateH * 60 + lateM;
+    const [inH, inM] = checkInTimeStr.split(':').map(Number);
+    const inTotalMins = inH * 60 + inM;
+    const [lateH, lateM] = lateAfter.split(':').map(Number);
+    const lateCutoffMins = lateH * 60 + lateM;
 
+    if (isNightShift) {
       if (inH < 12) {
         // Checked in after midnight for an overnight shift starting at e.g. 21:00
         isLate = true;
@@ -518,12 +518,10 @@ export class ShiftService {
         lateMinutes = inTotalMins - lateCutoffMins;
       }
     } else {
-      // Standard daytime shift
-      if (checkInTimeStr > lateAfter) {
+      // Standard daytime shift: on-time through the grace cutoff minute (e.g. 10:00 AM), late begins at cutoff + 1m (e.g. 10:01 AM)
+      if (inTotalMins > lateCutoffMins) {
         isLate = true;
-        const [inH, inM] = checkInTimeStr.split(':').map(Number);
-        const [lateH, lateM] = lateAfter.split(':').map(Number);
-        lateMinutes = (inH * 60 + inM) - (lateH * 60 + lateM);
+        lateMinutes = inTotalMins - lateCutoffMins;
       }
     }
 

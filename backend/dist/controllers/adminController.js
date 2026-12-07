@@ -371,42 +371,48 @@ const getAttendanceTimeline = async (req, res) => {
                 lateMinutes: record.late_minutes
             });
         }
-        if (record.first_checkout_time) {
-            events.push({
-                type: record.attendance_resumed ? 'ACCIDENTAL_CHECK_OUT' : 'CHECK_OUT',
-                label: record.attendance_resumed ? 'Check Out (Accidental)' : 'Check Out',
-                timestamp: record.first_checkout_time,
-                details: record.attendance_resumed ? 'Employee accidentally checked out' : (record.check_out_address || 'Office Location'),
-                source: record.attendance_source || 'Mobile App'
-            });
-        }
-        if (record.resume_time) {
-            events.push({
-                type: 'ATTENDANCE_RESUMED',
-                label: 'Attendance Resumed',
-                timestamp: record.resume_time,
-                details: 'Attendance session resumed within allowed 30-minute grace window',
-                resumeCount: record.resume_count || 1
-            });
-        }
-        if (record.final_checkout_time || (record.check_out && record.attendance_resumed)) {
+        if (record.attendance_resumed) {
+            if (record.first_checkout_time) {
+                events.push({
+                    type: 'ACCIDENTAL_CHECK_OUT',
+                    label: 'Check Out (Accidental)',
+                    timestamp: record.first_checkout_time,
+                    details: 'Employee accidentally checked out',
+                    source: record.attendance_source || 'Mobile App'
+                });
+            }
+            if (record.resume_time) {
+                events.push({
+                    type: 'ATTENDANCE_RESUMED',
+                    label: 'Attendance Resumed',
+                    timestamp: record.resume_time,
+                    details: 'Attendance session resumed within allowed 30-minute grace window',
+                    resumeCount: record.resume_count || 1
+                });
+            }
             const finalTime = record.final_checkout_time || record.check_out;
-            events.push({
-                type: 'FINAL_CHECK_OUT',
-                label: 'Final Check Out',
-                timestamp: finalTime,
-                details: record.check_out_address || 'End of workday checkout',
-                source: record.attendance_source || 'Mobile App'
-            });
+            if (finalTime) {
+                events.push({
+                    type: 'FINAL_CHECK_OUT',
+                    label: 'Final Check Out',
+                    timestamp: finalTime,
+                    details: record.check_out_address || 'End of workday checkout',
+                    source: record.attendance_source || 'Mobile App'
+                });
+            }
         }
-        else if (record.check_out && !record.first_checkout_time) {
-            events.push({
-                type: 'CHECK_OUT',
-                label: 'Check Out',
-                timestamp: record.check_out,
-                details: record.check_out_address || 'End of workday checkout',
-                source: record.attendance_source || 'Mobile App'
-            });
+        else {
+            // Normal attendance (not resumed) - single checkout with current regularized time
+            const checkOutTime = record.check_out || record.final_checkout_time || record.first_checkout_time;
+            if (checkOutTime) {
+                events.push({
+                    type: 'CHECK_OUT',
+                    label: 'Check Out',
+                    timestamp: checkOutTime,
+                    details: record.check_out_address || 'End of workday checkout',
+                    source: record.attendance_source || 'Mobile App'
+                });
+            }
         }
         // Sort events chronologically
         events.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
@@ -541,7 +547,12 @@ const regularizeAttendance = async (req, res) => {
             const evalResult = shiftService_1.ShiftService.evaluateAttendance(shift, newCheckIn);
             isLate = evalResult.isLate;
             lateMinutes = evalResult.lateMinutes;
-            finalStatus = isLate ? 'LATE' : 'PRESENT';
+            if (statusOverride && ['PRESENT', 'LATE', 'HALF_DAY', 'INSUFFICIENT_HOURS'].includes(statusOverride.toUpperCase())) {
+                finalStatus = statusOverride.toUpperCase();
+            }
+            else {
+                finalStatus = isLate ? 'LATE' : 'PRESENT';
+            }
             workingMinutes = 0;
         }
         else if (!newCheckIn) {
@@ -554,13 +565,15 @@ const regularizeAttendance = async (req, res) => {
       SET
         check_in = $1,
         check_out = $2,
-        final_checkout_time = $2,
+        first_checkout_time = CASE WHEN attendance_resumed = true THEN first_checkout_time ELSE $2 END,
+        final_checkout_time = CASE WHEN attendance_resumed = true THEN $2 ELSE NULL END,
         working_minutes = $3,
         overtime_minutes = $4,
         early_departure_minutes = $5,
         is_late = $6,
         late_minutes = $7,
         status = $8,
+        shift_id = COALESCE(shift_id, $10),
         updated_at = CURRENT_TIMESTAMP
       WHERE id = $9
       RETURNING *
@@ -573,7 +586,8 @@ const regularizeAttendance = async (req, res) => {
             isLate,
             lateMinutes,
             finalStatus,
-            attendanceId
+            attendanceId,
+            shift?.id || null
         ]);
         const updated = updateRes.rows[0];
         // Store in attendance_regularization_logs

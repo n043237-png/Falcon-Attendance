@@ -79,12 +79,12 @@ export const updateSettings = async (req: AuthRequest, res: Response): Promise<v
       await query(`
         UPDATE attendance a
         SET 
-          is_late = ((a.check_in AT TIME ZONE 'Asia/Kolkata')::time > s.late_after),
-          late_minutes = GREATEST(0, ROUND(EXTRACT(EPOCH FROM ((a.check_in AT TIME ZONE 'Asia/Kolkata')::time - s.late_after)) / 60, 2)),
+          is_late = (date_trunc('minute', (a.check_in AT TIME ZONE 'Asia/Kolkata'))::time > s.late_after),
+          late_minutes = GREATEST(0, ROUND(EXTRACT(EPOCH FROM (date_trunc('minute', (a.check_in AT TIME ZONE 'Asia/Kolkata'))::time - s.late_after)) / 60, 2)),
           status = CASE 
             WHEN a.check_out IS NOT NULL AND a.working_minutes < s.half_day_minutes THEN 'INSUFFICIENT_HOURS'
             WHEN a.check_out IS NOT NULL AND a.working_minutes < s.minimum_work_hours * 60 THEN 'HALF_DAY'
-            WHEN (a.check_in AT TIME ZONE 'Asia/Kolkata')::time > s.late_after THEN 'LATE'
+            WHEN date_trunc('minute', (a.check_in AT TIME ZONE 'Asia/Kolkata'))::time > s.late_after THEN 'LATE'
             ELSE 'PRESENT'
           END
         FROM users u

@@ -166,7 +166,7 @@ async function generateAttendanceRulesPdf(outputPath) {
         const latePolicies = [
             {
                 title: 'Grace Period Rule (09:30 AM – 10:00 AM)',
-                desc: 'Employees are permitted a 30-minute grace window past official shift start to accommodate transit variations. Any check-in up to 10:00:00 AM is logged as PRESENT without penalty.'
+                desc: 'Employees are permitted a 30-minute grace window past official shift start to accommodate transit variations. Any check-in up to 10:00:59 AM is logged as PRESENT without penalty.'
             },
             {
                 title: 'Late Mark Rule (10:01 AM – 10:59 AM)',

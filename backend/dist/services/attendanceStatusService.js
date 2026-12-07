@@ -77,8 +77,15 @@ function calculateStatus(dateStr, record, settings, holiday, leave, currentTime 
     if (record && (record.is_late !== undefined && record.is_late !== null)) {
         result.isLate = !!record.is_late;
     }
-    else if (result.checkIn > lateThreshold) {
-        result.isLate = true;
+    else if (result.checkIn) {
+        const checkInTimeStr = result.checkIn.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' });
+        const [inH, inM] = checkInTimeStr.split(':').map(Number);
+        const inTotalMins = inH * 60 + inM;
+        const [lateH, lateM] = effectiveLateThresholdStr.split(':').map(Number);
+        const lateCutoffMins = lateH * 60 + lateM;
+        if (inTotalMins > lateCutoffMins) {
+            result.isLate = true;
+        }
     }
     // 4. Missing Checkout
     if (!result.checkOut) {
